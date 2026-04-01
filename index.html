@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Shinobi - Leaderboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #00d4ff, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 40px;
+        }
+
+        .leaderboard-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .leaderboard-header {
+            display: grid;
+            grid-template-columns: 80px 1fr 120px 150px;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px 20px;
+            font-weight: bold;
+            color: #00d4ff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .score-row {
+            display: grid;
+            grid-template-columns: 80px 1fr 120px 150px;
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background 0.3s;
+        }
+
+        .score-row:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .rank {
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .rank-1 { color: #ffd700; }
+        .rank-2 { color: #c0c0c0; }
+        .rank-3 { color: #cd7f32; }
+
+        .player-name {
+            font-weight: 500;
+        }
+
+        .time-score {
+            font-family: monospace;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        .date {
+            font-size: 0.85rem;
+            color: #94a3b8;
+        }
+
+        .loading, .empty {
+            text-align: center;
+            padding: 40px;
+            color: #94a3b8;
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #00d4ff;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .refresh-btn {
+            display: block;
+            margin: 20px auto 0;
+            padding: 10px 30px;
+            background: linear-gradient(135deg, #00d4ff, #7c3aed);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .refresh-btn:hover {
+            transform: scale(1.05);
+        }
+
+        @media (max-width: 600px) {
+            .leaderboard-header, .score-row {
+                grid-template-columns: 60px 1fr 100px;
+            }
+            .date {
+                display: none;
+            }
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #4a5568;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚡ QUANTUM SHINOBI ⚡</h1>
+        <p class="subtitle">Leaderboard - Fastest Shinobi Times</p>
+
+        <div class="leaderboard-card">
+            <div class="leaderboard-header">
+                <div>RANK</div>
+                <div>PLAYER</div>
+                <div>TIME</div>
+                <div>DATE</div>
+            </div>
+            <div id="scores-container">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading leaderboard...
+                </div>
+            </div>
+        </div>
+
+        <button class="refresh-btn" onclick="loadLeaderboard()">⟳ Refresh</button>
+        <footer>Data real-time dari Firebase Realtime Database</footer>
+    </div>
+
+    <script>
+        // URL database Firebase kamu
+        const dbURL = "https://quantum-shinobi-default-rtdb.asia-southeast1.firebasedatabase.app/scores.json";
+
+        // Format waktu dari detik ke mm:ss.ms
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            const ms = Math.floor((seconds % 1) * 100);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+        }
+
+        // Format tanggal agar ramah dibaca
+        function formatDate(dateString) {
+            if (!dateString) return "-";
+            const date = new Date(dateString);
+            return date.toLocaleDateString('id-ID');
+        }
+
+        // Load data menggunakan REST API murni
+        function loadLeaderboard() {
+            const container = document.getElementById('scores-container');
+            container.innerHTML = '<div class="loading"><div class="spinner"></div>Loading leaderboard...</div>';
+
+            fetch(dbURL)
+                .then(response => response.json())
+                .then(data => {
+                    const scores = [];
+
+                    if (!data || data === "null") {
+                        container.innerHTML = '<div class="empty">Belum ada skor. Jadilah Shinobi pertama yang tercatat!</div>';
+                        return;
+                    }
+
+                    // Ekstrak data dictionary dari Firebase menjadi array
+                    Object.keys(data).forEach(key => {
+                        const score = data[key];
+                        scores.push({
+                            playerName: score.playerName,
+                            timeScore: score.timeScore,
+                            dateTime: score.dateTime
+                        });
+                    });
+
+                    // Urutkan berdasarkan waktu tercepat (nilai angka terkecil)
+                    scores.sort((a, b) => a.timeScore - b.timeScore);
+
+                    // Ambil top 10 saja
+                    const topScores = scores.slice(0, 10);
+
+                    let html = '';
+                    topScores.forEach((score, index) => {
+                        const rank = index + 1;
+                        let rankClass = '';
+                        if (rank === 1) rankClass = 'rank-1';
+                        else if (rank === 2) rankClass = 'rank-2';
+                        else if (rank === 3) rankClass = 'rank-3';
+                        
+                        html += `
+                            <div class="score-row">
+                                <div class="rank ${rankClass}">#${rank}</div>
+                                <div class="player-name">${escapeHtml(score.playerName)}</div>
+                                <div class="time-score">${formatTime(score.timeScore)}</div>
+                                <div class="date">${formatDate(score.dateTime)}</div>
+                            </div>
+                        `;
+                    });
+
+                    container.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Error loading scores:', error);
+                    container.innerHTML = '<div class="empty">❌ Gagal memuat data. Periksa koneksi internet.</div>';
+                });
+        }
+
+        // Helper anti XSS agar tidak bisa disuntik script aneh lewat nama
+        function escapeHtml(text) {
+            if (!text) return "";
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Panggil saat halaman pertama kali dibuka
+        document.addEventListener('DOMContentLoaded', loadLeaderboard);
+
+        // Auto-refresh otomatis setiap 30 detik
+        setInterval(loadLeaderboard, 30000);
+    </script>
+</body>
+</html>

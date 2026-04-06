@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quantum Shinobi - Leaderboard</title>
+    <title>Stickman Math Fighter - Leaderboard</title>
     <style>
         * {
             margin: 0;
@@ -13,7 +13,8 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            /* Gradasi warna diubah sedikit lebih gelap & ungu elektrik khas game stickman modern */
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
             min-height: 100vh;
             padding: 40px 20px;
             color: #fff;
@@ -28,7 +29,7 @@
             text-align: center;
             font-size: 2.5rem;
             margin-bottom: 10px;
-            background: linear-gradient(135deg, #00d4ff, #7c3aed);
+            background: linear-gradient(135deg, #ff0055, #00d4ff);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -41,12 +42,12 @@
         }
 
         .leaderboard-card {
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
             backdrop-filter: blur(10px);
             border-radius: 20px;
             overflow: hidden;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .leaderboard-header {
@@ -125,7 +126,7 @@
             display: block;
             margin: 20px auto 0;
             padding: 10px 30px;
-            background: linear-gradient(135deg, #00d4ff, #7c3aed);
+            background: linear-gradient(135deg, #ff0055, #7c3aed);
             border: none;
             border-radius: 50px;
             color: white;
@@ -157,8 +158,8 @@
 </head>
 <body>
     <div class="container">
-        <h1>⚡ QUANTUM SHINOBI ⚡</h1>
-        <p class="subtitle">Leaderboard - Fastest Shinobi Times</p>
+        <h1>✏️ STICKMAN MATH FIGHTER ⚔️</h1>
+        <p class="subtitle">Leaderboard - Waktu Tercepat Para Petarung</p>
 
         <div class="leaderboard-card">
             <div class="leaderboard-header">
@@ -180,25 +181,28 @@
     </div>
 
     <script>
-        // URL database Firebase kamu
+        // URL database Anda tetap sama karena menggunakan project ID yang serupa. 
+        // Anda bisa mengubahnya jika di Firebase nama nodenya ikut diganti.
         const dbURL = "https://quantum-shinobi-default-rtdb.asia-southeast1.firebasedatabase.app/scores.json";
 
-        // Format waktu dari detik ke mm:ss.ms
         function formatTime(seconds) {
+            if (typeof seconds !== 'number' || isNaN(seconds)) return "00:00.00";
+            
             const mins = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
             const ms = Math.floor((seconds % 1) * 100);
             return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
         }
 
-        // Format tanggal agar ramah dibaca
         function formatDate(dateString) {
             if (!dateString) return "-";
             const date = new Date(dateString);
+            
+            if (isNaN(date.getTime())) return dateString; 
+            
             return date.toLocaleDateString('id-ID');
         }
 
-        // Load data menggunakan REST API murni
         function loadLeaderboard() {
             const container = document.getElementById('scores-container');
             container.innerHTML = '<div class="loading"><div class="spinner"></div>Loading leaderboard...</div>';
@@ -209,24 +213,30 @@
                     const scores = [];
 
                     if (!data || data === "null") {
-                        container.innerHTML = '<div class="empty">Belum ada skor. Jadilah Shinobi pertama yang tercatat!</div>';
+                        container.innerHTML = '<div class="empty">Belum ada skor. Jadilah Petarung pertama yang tercatat!</div>';
                         return;
                     }
 
-                    // Ekstrak data dictionary dari Firebase menjadi array
                     Object.keys(data).forEach(key => {
                         const score = data[key];
-                        scores.push({
-                            playerName: score.playerName,
-                            timeScore: score.timeScore,
-                            dateTime: score.dateTime
-                        });
+                        
+                        if (score && typeof score.timeScore === 'number') {
+                            scores.push({
+                                playerName: score.playerName || "Tanpa Nama",
+                                timeScore: score.timeScore,
+                                dateTime: score.dateTime || ""
+                            });
+                        }
                     });
 
-                    // Urutkan berdasarkan waktu tercepat (nilai angka terkecil)
+                    if (scores.length === 0) {
+                        container.innerHTML = '<div class="empty">Belum ada skor yang valid tersimpan.</div>';
+                        return;
+                    }
+
+                    // Urutkan berdasarkan waktu terkecil (tercepat)
                     scores.sort((a, b) => a.timeScore - b.timeScore);
 
-                    // Ambil top 10 saja
                     const topScores = scores.slice(0, 10);
 
                     let html = '';
@@ -255,7 +265,6 @@
                 });
         }
 
-        // Helper anti XSS agar tidak bisa disuntik script aneh lewat nama
         function escapeHtml(text) {
             if (!text) return "";
             const div = document.createElement('div');
@@ -263,10 +272,7 @@
             return div.innerHTML;
         }
 
-        // Panggil saat halaman pertama kali dibuka
         document.addEventListener('DOMContentLoaded', loadLeaderboard);
-
-        // Auto-refresh otomatis setiap 30 detik
         setInterval(loadLeaderboard, 30000);
     </script>
 </body>
